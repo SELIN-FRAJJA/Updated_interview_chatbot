@@ -1,0 +1,13 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+interviews/
+uploads/
+transcriptions/
+.session_cache/
+parsed_resume*.txt
+interview_summary*.txt
+heldout/

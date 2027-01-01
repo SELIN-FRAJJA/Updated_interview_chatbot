@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chatbot Interview</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style_chatbot.css') }}">
+</head>
+<body>
+    <div id="chatbot">
+        <h1>Webcam Emotion Detection</h1>
+        <video id="webcam" autoplay></video>
+        <div class="controls">
+            <button id="start">Start Detection</button>
+            <button id="stop">Stop Detection</button>
+        </div>
+        <div id="emotion">Detected Emotion: None</div>
+
+        <h2 id="question">{{ questions[0] }}</h2>
+        <button id="start-btn" onclick="startRecording()" disabled>Start Recording</button>
+        <button id="stop-btn" onclick="stopRecording()" disabled>Stop Recording</button>
+        <div id="status"></div>
+    </div>
+
+    <script>
+        let currentQuestion = 0;
+        let recorder;
+        let audioChunks = [];
+        let isEmotionStopped = false;
+        let stream; // Declare globally for proper access
+        let interval;
+    
+        const questions = {{ questions|tojson }};
+        const video = document.getElementById('webcam');
+        const startButton = document.getElementById('start');
+        const stopButton = document.getElementById('stop');
+        const emotionDiv = document.getElementById('emotion');
+    
+        window.onload = async () => {
+            document.getElementById('start-btn').disabled = false;
+            await startWebcam();
+        };
+    
+        async function startWebcam() {
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                video.srcObject = stream;
+                video.play();
+            } catch (err) {
+                console.error("Error accessing webcam:", err);
+                alert("Failed to access webcam. Please check permissions.");
+            }
+        }
+    
+        function stopWebcam() {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+                video.srcObject = null;
+            }
+        }
+    
+        function startDetection() {
+            isEmotionStopped = false;
+            interval = setInterval(() => {
+                const canvas = document.createElement('canvas');
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+                const context = canvas.getContext('2d');
+                context.drawImage(video, 0, 0, canvas.width, canvas.height);
+                const frame = canvas.toDataURL('image/jpeg');
+    
+                fetch('/analyze', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ frame }),
+                    credentials: 'include'
+                })
+                .then(response => response.json())
+                .then(data => {
+                    emotionDiv.textContent = `Detected Emotion: ${data.emotion || 'None'}`;
+                })
+                .catch(err => console.error("Error analyzing frame:", err));
+            }, 1000);
+        }
+    
+        async function startRecording() {
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                recorder = new MediaRecorder(stream);
+                audioChunks = [];
+    
+                document.getElementById('start-btn').disabled = true;
+                document.getElementById('stop-btn').disabled = false;
+                document.getElementById('status').innerText = 'Recording...';
+    
+                recorder.ondataavailable = event => audioChunks.push(event.data);
+    
+                recorder.onstop = async () => {
+                    const audioBlob = new Blob(audioChunks, { type: 'audio/wav' });
+                    let userFilename = prompt("Enter a name for this recording:", `response_${currentQuestion + 1}`);
+                    userFilename = (userFilename && userFilename.trim()) ? userFilename : `response_${currentQuestion + 1}`;
+                    if (!userFilename.endsWith('.wav')) userFilename += '.wav';
+                
+                    const formData = new FormData();
+                    formData.append('audio', audioBlob, userFilename);
+                
+                    document.getElementById('status').innerText = 'Uploading and transcribing...';
+                    document.getElementById('start-btn').disabled = true;
+                    document.getElementById('stop-btn').disabled = true;
+                
+                    try {
+                        const response = await fetch('/upload', { method: 'POST', body: formData, credentials: 'include' });
+                        const result = await response.json();
+                
+                        if (result.success) {
+                            document.getElementById('status').innerText = 'Audio processed successfully!';
+                            
+                            if (result.next_question) {
+                                const questionElement = document.getElementById('question');
+                                questionElement.textContent = result.next_question;
+                                currentQuestion++;
+                            } else {
+                                // Interview done after 3 questions
+                                stopDetection();
+                                document.getElementById('start-btn').style.display = 'none';
+                                document.getElementById('stop-btn').style.display = 'none';
+                                document.getElementById('status').innerText = 'Interview complete. Click "View Results".';
+                            }
+                        }
+                        else {
+                            document.getElementById('status').innerText = `Error: ${result.error || 'Unknown error'}`;
+                        }
+                    } catch (err) {
+                        console.error('Error processing audio:', err);
+                        document.getElementById('status').innerText = 'Failed to process audio. Please try again.';
+                    } finally {
+                        document.getElementById('start-btn').disabled = false;
+                        document.getElementById('stop-btn').disabled = true;
+                    }
+                };
+    
+                recorder.start();
+            } catch (err) {
+                console.error('Error accessing microphone:', err);
+                alert('Failed to access microphone. Please check your permissions.');
+            }
+        }
+    
+        function stopRecording() {
+            if (recorder && recorder.state === 'recording') {
+                recorder.stop();
+                document.getElementById('status').innerText = 'Recording stopped. Saving audio...';
+            } else {
+                alert('No recording in progress.');
+            }
+        }
+    
+        async function stopDetection() {
+            clearInterval(interval);
+            emotionDiv.textContent = 'Detection stopped.';
+            
+            try {
+                const response = await fetch('/save', { method: 'POST', credentials: 'include' });
+                const data = await response.json();
+                document.getElementById('chatbot').innerHTML = `
+                    <h2>Your Interview is completed! Thank you.</h2>
+                    <button id="result-btn" onclick="viewResult()">View Results</button>
+                    <div id="status"></div>
+                `;
+            } catch (err) {
+                console.error("Error saving output:", err);
+            }
+        }
+    
+        async function viewResult() {
+            try {
+                const response = await fetch('/view_result', { method: 'POST', credentials: 'include' });
+                const result = await response.json();
+    
+                if (result.status === 'success') {
+                    alert('Results have been generated!');
+                    sessionStorage.setItem('vocab_result', result.vocab_result);
+                    sessionStorage.setItem('confidence_result', result.confidence_result);
+                    window.location.href = '/result';
+                } else {
+                    console.error('Error details:', result.error);
+                    alert(`Failed to generate results: ${result.error}`);
+                }
+            } catch (err) {
+                console.error('Error generating results:', err);
+                alert('Failed to generate results. Check the backend for more details.');
+            }
+        }
+    
+        function handleUploadError(err) {
+            console.error("Upload error:", err);
+            document.getElementById('status').innerText = 'Error uploading audio. Please try again.';
+        }
+    
+        startButton.addEventListener('click', startDetection);
+        stopButton.addEventListener('click', stopDetection);
+    </script>
+    
+</body>
+</html>

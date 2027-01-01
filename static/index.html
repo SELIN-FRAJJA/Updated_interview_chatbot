@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Multi-Modal Interview Engine & Resume Parser</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Cache-busting: bump ?v= when deploying new JS/CSS -->
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <!-- Stylesheet -->
+    <link rel="stylesheet" href="/static/style.css?v=resume53">
+</head>
+<body>
+
+    <!-- Ambient Orbs -->
+    <div class="bg-gradient-orb orb-1"></div>
+    <div class="bg-gradient-orb orb-2"></div>
+
+    <!-- Navigation Bar -->
+    <header class="app-header">
+        <div class="header-container">
+            <div class="brand">
+                <div class="brand-icon">
+                    <i class="fa-solid fa-brain"></i>
+                </div>
+                <div class="brand-text">
+                    <h1>AI Interview<span>Studio</span></h1>
+                </div>
+            </div>
+
+            <div class="header-actions">
+                <button id="historyBtn" class="btn-sm btn-ghost">History</button>
+                <div id="mongoStatusBadge" class="status-badge status-checking">
+                    <i class="fa-solid fa-circle-notch fa-spin"></i>
+                    <span>Checking DB...</span>
+                </div>
+
+                <div id="userProfile" class="user-profile hidden">
+                    <span id="userDisplayName"><i class="fa-solid fa-user-circle"></i> Guest</span>
+                    <button id="logoutBtn" class="btn-sm btn-ghost"><i class="fa-solid fa-sign-out-alt"></i> Logout</button>
+                </div>
+
+                <button id="openAuthBtn" class="btn-primary-sm">
+                    <i class="fa-solid fa-lock"></i> Login / Register
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="main-content">
+        <!-- Hero Header -->
+        <section class="hero-section">
+            <h2 class="hero-title">AI-Powered Dynamic Interview Engine</h2>
+            <p class="hero-subtitle">
+                Upload your resume and choose your interview track — <strong>Technical</strong> or <strong>Behavioral</strong>.
+                Answer by microphone with live facial analysis. You can also type an answer.
+                Recordings, transcripts and reports are saved on the server. Enable Gemini to share résumé details, job description and answers for personalized questions and feedback.
+            </p>
+        </section>
+
+        <!-- Workflow Stepper -->
+        <div class="stepper-bar">
+            <div id="stepIndicator1" class="step-item active">
+                <span class="step-num">1</span>
+                <span class="step-label">Upload Resume</span>
+            </div>
+            <div class="step-connector"></div>
+            <div id="stepIndicator2" class="step-item">
+                <span class="step-num">2</span>
+                <span class="step-label" id="step2Label">Interview Phase</span>
+            </div>
+            <div class="step-connector"></div>
+            <div id="stepIndicator3" class="step-item">
+                <span class="step-num">3</span>
+                <span class="step-label">Dynamic Follow-Up</span>
+            </div>
+            <div class="step-connector"></div>
+            <div id="stepIndicator4" class="step-item">
+                <span class="step-num">4</span>
+                <span class="step-label">Evaluation &amp; Report</span>
+            </div>
+        </div>
+
+        <!-- STEP 1: RESUME UPLOADER CARD -->
+        <section id="resumeStepCard" class="upload-section glass-card">
+            <div class="section-header">
+                <h3><i class="fa-solid fa-file-pdf"></i> Step 1: Upload Resume to Initialize Interview</h3>
+                <span class="supported-formats">Formats: PDF, DOCX (5 MB maximum)</span>
+            </div>
+
+            <div id="dropZone" class="drop-zone">
+                <input type="file" id="resumeFileInput" accept=".pdf,.docx" class="file-input-hidden">
+                <div class="drop-zone-content">
+                    <div class="upload-icon-circle">
+                        <i class="fa-solid fa-cloud-arrow-up"></i>
+                    </div>
+                    <h4>Drag & Drop Candidate Resume</h4>
+                    <p>PyMuPDF (PDF) & python-docx (DOCX) engine will parse skills & experience</p>
+                    <button type="button" id="browseFileBtn" class="btn-secondary">
+                        <i class="fa-solid fa-folder-open"></i> Browse Resume File
+                    </button>
+                    <div id="selectedFileInfo" class="selected-file-info hidden">
+                        <i class="fa-solid fa-file-check"></i>
+                        <span id="selectedFileName">resume.pdf</span>
+                        <span id="selectedFileSize">(0 KB)</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="extras">
+<label for="job">Job description (optional)</label>
+<textarea id="job" rows="2" maxlength="5000" placeholder="Paste the role requirements to tailor your questions"></textarea>
+<div class="choices">
+<select id="duration" aria-label="Interview duration"><option value="quick">Quick check · 3 minutes</option><option value="full">Full interview · 15 minutes</option></select>
+<select id="limit" aria-label="Question count"></select>
+<label><input id="intro" type="checkbox"> Start with introduction</label>
+<label><input id="cam" type="checkbox" checked> Camera</label>
+<label><input id="ai" type="checkbox" disabled> Use Gemini for questions and feedback</label>
+</div>
+<div id="services" role="status">Checking interview services…</div>
+<div class="choices"><button id="sample" class="btn-sm btn-ghost">Use sample resume</button><button id="demo" class="btn-sm btn-ghost">Run demo with sample resume</button></div>
+</div>
+<div class="upload-action-bar">
+                <button type="button" id="startInterviewBtn" class="btn-glow" disabled>
+                    <i class="fa-solid fa-play"></i> Parse Resume &amp; Choose Interview Mode
+                </button>
+            </div>
+        </section>
+
+        <!-- STEP 2 & 3: INTERVIEW STUDIO (TECHNICAL & BEHAVIORAL PHASES) -->
+        <section id="interviewStudioCard" class="interview-studio glass-card hidden">
+            <div class="studio-header">
+                <div class="phase-badge-wrapper">
+                    <span id="currentPhaseBadge" class="phase-badge phase-tech">
+                        <i class="fa-solid fa-code"></i> PHASE 1: TECHNICAL (RESUME-DRIVEN)
+                    </span>
+                    <span id="clock" class="counter-badge" role="timer"></span><span id="questionCounter" class="counter-badge">Question 1 of 5</span>
+                </div>
+                <div class="emotion-live-badge">
+                    <i class="fa-solid fa-face-smile"></i> Emotion: <strong id="liveEmotionText">Detecting...</strong>
+                </div>
+            </div>
+
+            <div class="studio-grid">
+                <!-- Left: Video Stream -->
+                <div class="webcam-container">
+                    <video id="webcamFeed" autoplay muted playsinline></video>
+                    <div class="webcam-overlay">
+                        <span class="live-dot"></span> LIVE FACIAL ANALYTICS (DEEPFACE)
+                    </div>
+                </div>
+
+                <!-- Right: Question & Mic Controls -->
+                <div class="qa-container">
+                    <div class="question-box">
+                        <span class="q-label"><i class="fa-solid fa-circle-question"></i> INTERVIEW QUESTION</span>
+                        <div id="questionContext" aria-live="polite"></div>
+                    <h3 id="currentQuestionText">Loading questions from resume...</h3>
+                    </div>
+
+                    <div class="mic-controls-box">
+                        <div id="recordingStatusText" class="recording-status">Click Start Recording to respond</div>
+                        <div id="audioWaveVisual" class="audio-wave hidden">
+                            <span></span><span></span><span></span><span></span><span></span>
+                        </div>
+
+                        <div class="btn-group">
+                            <button id="startRecordBtn" class="btn-record-start">
+                                <i class="fa-solid fa-microphone"></i> Start Recording Answer
+                            </button>
+                            <button id="stopRecordBtn" class="btn-record-stop hidden">
+                                <i class="fa-solid fa-square"></i> Stop & Submit Answer
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="conversation" class="glass-card extras hidden">
+<div class="choices"><button id="finish" class="btn-secondary">Finish early</button><button id="switchCam" class="btn-sm btn-ghost">Turn camera off</button></div>
+<details><summary>Type an answer instead</summary><textarea id="typed" rows="3" maxlength="4000" placeholder="Enter your answer"></textarea><button class="btn-secondary" id="send">Submit answer</button></details>
+<details><summary>Conversation so far</summary><div id="memory"></div></details>
+</section>
+        <!-- STEP 4: MULTI-MODAL EVALUATION RESULTS -->
+        <section id="resultsSection" class="results-section glass-card hidden">
+            <div class="results-header">
+                <div class="header-title">
+                    <i class="fa-solid fa-chart-pie"></i>
+                    <h3>Multi-Modal Interview Evaluation Report</h3>
+                </div>
+                <div class="results-actions">
+                    <button id="retryReport" class="btn-sm hidden">Retry report</button><button id="copyTextBtn" class="btn-sm btn-ghost"><i class="fa-solid fa-copy"></i> Copy Report</button>
+                    <button id="downloadTextBtn" class="btn-sm btn-secondary"><i class="fa-solid fa-download"></i> Download .txt</button>
+                </div>
+            </div>
+
+            <!-- Root File Notice -->
+            <div id="rootNotice" class="root-notice-box">
+                <div class="notice-icon"><i class="fa-solid fa-folder-circle-check"></i></div>
+                <div class="notice-text">
+                    <strong>Interview report</strong>
+                    <span id="rootFilePath">Preparing report…</span>
+                </div>
+            </div>
+
+            <div id="assessment" class="extras"></div><button id="again" class="btn-secondary">New interview</button>
+            <div class="analytics-row">
+                <div class="analytic-card card-confidence">
+                    <span class="label"><i class="fa-solid fa-volume-high"></i> Voice Confidence (PyTorch MFCC)</span>
+                    <strong id="evalConfidenceLabel">Pending</strong>
+                    <p id="evalConfidenceDetail" class="sub-detail">PyTorch 40-MFCC Feature Classification</p>
+                </div>
+
+                <div class="analytic-card card-emotion">
+                    <span class="label"><i class="fa-solid fa-face-smile"></i> Dominant Emotion (DeepFace)</span>
+                    <strong id="evalEmotionLabel">Pending</strong>
+                    <p class="sub-detail">Webcam Frame Facial Analysis</p>
+                </div>
+
+                <div class="analytic-card card-vocab">
+                    <span class="label"><i class="fa-solid fa-font"></i> Vocabulary & Sentiment (NLTK)</span>
+                    <strong id="evalVocabLabel">Pending</strong>
+                    <p id="evalVocabDetail" class="sub-detail">Professional Words Matched</p>
+                </div>
+            </div>
+
+            <!-- Full Evaluation Report Viewer -->
+            <div class="text-viewer-container">
+                <div class="viewer-toolbar">
+                    <span><i class="fa-solid fa-file-lines"></i> Full Transcript & Evaluation Report</span>
+                    <span class="badge-mini">interview_summary.txt</span>
+                </div>
+                <pre id="parsedTextPre" class="parsed-text-pre"></pre>
+            </div>
+        </section>
+    <dialog id="history" class="glass-card"><button id="dismiss" class="btn-secondary">Close</button><h3>Interview history</h3><div id="past"></div></dialog></main>
+
+    <!-- Auth Modal -->
+    <div id="authModal" class="modal-backdrop hidden">
+        <div class="modal-card glass-modal">
+            <button id="closeAuthModal" class="modal-close-btn">&times;</button>
+            
+            <div class="auth-tabs">
+                <button id="tabLoginBtn" class="auth-tab active"><i class="fa-solid fa-right-to-bracket"></i> Login</button>
+                <button id="tabRegisterBtn" class="auth-tab"><i class="fa-solid fa-user-plus"></i> Register</button>
+            </div>
+
+            <!-- Login Form -->
+            <form id="loginForm" class="auth-form">
+                <div class="form-group">
+                    <label for="loginUsername">Username</label>
+                    <div class="input-icon-wrapper">
+                        <i class="fa-solid fa-user"></i>
+                        <input type="text" id="loginUsername" required placeholder="Enter username">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="loginPassword">Password</label>
+                    <div class="input-icon-wrapper">
+                        <i class="fa-solid fa-lock"></i>
+                        <input type="password" id="loginPassword" required placeholder="Enter password">
+                    </div>
+                </div>
+                <div id="loginAlert" class="alert-box error hidden"></div>
+                <button type="submit" class="btn-glow-full"><i class="fa-solid fa-arrow-right-to-bracket"></i> Login to Account</button>
+            </form>
+
+            <!-- Register Form -->
+            <form id="registerForm" class="auth-form hidden">
+                <div class="form-group">
+                    <label for="regUsername">Username</label>
+                    <div class="input-icon-wrapper">
+                        <i class="fa-solid fa-user"></i>
+                        <input type="text" id="regUsername" required placeholder="Choose username">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="regEmail">Email Address</label>
+                    <div class="input-icon-wrapper">
+                        <i class="fa-solid fa-envelope"></i>
+                        <input type="email" id="regEmail" required placeholder="name@example.com">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="regPassword">Password</label>
+                    <div class="input-icon-wrapper">
+                        <i class="fa-solid fa-key"></i>
+                        <input type="password" id="regPassword" required placeholder="Create strong password">
+                    </div>
+                </div>
+                <div id="regAlert" class="alert-box error hidden"></div>
+                <button type="submit" class="btn-glow-full"><i class="fa-solid fa-user-check"></i> Register Account</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Interview Mode Selection Modal -->
+    <div id="modeModal" class="modal-backdrop hidden">
+        <div class="modal-card glass-modal mode-modal">
+            <div class="mode-modal-header">
+                <div class="mode-modal-icon"><i class="fa-solid fa-route"></i></div>
+                <h3>Choose Your Interview Track</h3>
+                <p>Select the type of interview you want to practice. Choose your track for this session.</p>
+            </div>
+
+            <div class="mode-cards-grid">
+                <!-- Technical Track Card -->
+                <button id="selectTechnicalBtn" class="mode-option-card" data-mode="technical">
+                    <div class="mode-card-icon mode-icon-tech">
+                        <i class="fa-solid fa-laptop-code"></i>
+                    </div>
+                    <h4>Technical Track</h4>
+                    <p>Deep-dive into your tech stack, system design, architecture, and problem-solving skills drawn from your resume.</p>
+                    <ul class="mode-feature-list">
+                        <li><i class="fa-solid fa-check"></i> Resume-based technical questions</li>
+                        <li><i class="fa-solid fa-check"></i> Architecture &amp; coding challenges</li>
+                        <li><i class="fa-solid fa-check"></i> Follow-ups on your answers</li>
+                    </ul>
+                    <span class="mode-select-badge"><i class="fa-solid fa-code"></i> Select Technical</span>
+                </button>
+
+                <!-- Behavioral Track Card -->
+                <button id="selectBehavioralBtn" class="mode-option-card" data-mode="behavioral">
+                    <div class="mode-card-icon mode-icon-behav">
+                        <i class="fa-solid fa-comments"></i>
+                    </div>
+                    <h4>Behavioral Track</h4>
+                    <p>Scenario-based HR questions probing teamwork, leadership, conflict resolution, and situational judgment from your experience.</p>
+                    <ul class="mode-feature-list">
+                        <li><i class="fa-solid fa-check"></i> STAR-method scenario questions</li>
+                        <li><i class="fa-solid fa-check"></i> Resume-driven HR questions</li>
+                        <li><i class="fa-solid fa-check"></i> Adaptive follow-up probes</li>
+                    </ul>
+                    <span class="mode-select-badge"><i class="fa-solid fa-user-gear"></i> Select Behavioral</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Application Script -->
+    <script src="/static/app.js?v=resume53"></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+-r requirements-core.txt
+openai-whisper==20250625
+torch>=2.6,<3
+numpy>=1.26,<3
+librosa>=0.10.2,<2
+resampy>=0.4
+pydub>=0.25
+google-genai>=1
+deepface==0.0.106
+opencv-contrib-python-headless>=4.9
+imageio-ffmpeg>=0.5
